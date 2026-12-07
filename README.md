@@ -42,7 +42,7 @@ GPAs are not drawn from a continuous curve and rounded afterward. Instead, the g
 
 4. The program draws a value from this discrete distribution; it does not draw a continuous GPA and round it. Conceptually, it generates $U$ uniformly between 0 and 1, then selects the first $x_k$ whose cumulative probability reaches $U$:
 
-   $$k = \min\left\{r : \sum_{i=1}^{r}p_i \ge U\right\}, \qquad U \sim \operatorname{Uniform}(0,1)$$
+   $$k = \min\left\{r : \sum_{i=1}^{r}p_i \ge U\right\}$$
 
    **Worked example (illustrative numbers):** Suppose only three GPA values remain in range, and their curve weights are 1, 3, and 6. The total weight is 10, so their probabilities are 10%, 30%, and 60%. The program can picture the random draw as a point on a line from 0 to 1: the first GPA gets the interval $[0,0.1)$, the second gets $[0.1,0.4)$, and the third gets $[0.4,1]$. If the random point is 0.25, the second GPA is selected; if it is 0.72, the third is selected. The third GPA is more likely because it has a larger interval, but it is not guaranteed. In a real run, the same process uses every grid value that remains in range—not just three.
 5. By default, sampling is **with replacement**: after a value is picked, it remains in the grid with the same probability for the next student, so repeats are possible. With replacement turned off, the picked value is removed and the remaining weights are renormalised before the next draw. If the requested number of students exceeds the number of grid values in range, the extra GPAs are drawn with replacement from the original grid and probabilities.
