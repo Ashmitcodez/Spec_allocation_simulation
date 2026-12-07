@@ -1,81 +1,137 @@
-# Spec Allocation Simulator 
-Project link: https://spec-allocation-simulator.streamlit.app/
+# Specialisation Allocation Simulator
 
-This repository contains a simulator for GPA-based allocation of students into engineering specialisations at UoA. It includes:
+[Open the live simulator](https://spec-allocation-simulator.streamlit.app/)
 
-- `app.py` : a Streamlit UI to configure capacities, generate synthetic students or upload a CSV, run the allocation, and visualise the algorithm step-by-step.
-- `allocation.py` : core logic for generating synthetic students and running the allocation algorithm.
-- `data_utils.py` : helper functions to load and validate a CSV of student preferences.
-- `sample_students.csv` : an example CSV you can upload to the app.
+This app simulates how students could be assigned to engineering specialisations at UoA. Set the number of seats for each specialisation, then either generate example students or upload a CSV. Run the allocation and step through the results to see each decision and the seats left.
 
-Below you'll find an explanation of how the simulation works, why the synthetic data looks like it does, and a short guide for using the app.
+## How it works
 
-## Explanation of the logic around key features of the simulation
+```mermaid
+flowchart TD
+    A[Set specialisations and seat capacities] --> B{Choose student data}
+    B -->|Generate| C[Sample GPAs and preferences]
+    B -->|Upload| D[Load student CSV]
+    C --> E[Sort students by GPA, highest first]
+    D --> E
+    E --> F[Allocate students in order]
+    F --> G[Save a snapshot after each student]
+    G --> H[Review assignments and remaining seats]
+```
 
-- Allocation rule (what the program does): 
-    - students are first ordered by GPA from highest to lowest. 
-    - Each student has an ordered list of preferred specialisations. 
-    - The system goes through students one by one and tries to put each student into their top available preference. 
-    - If none of their choices has space, the program can (optionally) place them randomly into any remaining specialisation. If the random allocation button is toggled off, the simulation assigns thier spec as `None` and this can be a flag and this can be a flag to manually assign them into remaing specs that are closer to preference after the simulation ends.
+### Generating sample students
 
-- How GPAs and preferences are made for synthetic students:
-  When the app creates fake (synthetic) students it follows a simple, repeatable procedure that combines a preference sampling step and a GPA sampling step.
+Each generated student receives an ID, a GPA, and a ranked list of distinct specialisations (`pref1`, `pref2`, ...). Preferences are selected without replacement, so a student won't list the same specialisation twice.
 
-  1. IDs and preferences
-    - IDs are sequential integers (1, 2, 3, ...). This just gives each generated student a stable identifier.
-  - Preferences: for each student the generator selects `n_prefs` distinct specialisations by sampling without replacement from the available spec list (this is what produces a ranked list like `pref1`, `pref2`, ...).
-  - By default these choices are uniform across the specs, so every specialisation is equally likely to appear in a student's list.
-  - Popularity weights (optional): you can bias which specialisations are more likely to appear in students' preferences by passing a `pref_weights` mapping (spec name -> weight) to the generator. When provided, preferences are sampled without replacement but according to these weights: the weights are converted to probabilities and renormalised each time a choice is made, so higher-weighted (more "popular") specs appear earlier and more often across generated students. This models real-world popularity differences between programmes.
-    - If all weights sum to zero or are invalid the generator falls back to uniform sampling.
-    - Missing spec names in the mapping or negative weights are treated as zero.
+By default, every specialisation has an equal chance of being selected at each draw. You can optionally assign popularity weights: a higher weight makes a specialisation more likely to appear, especially earlier in preference lists.
 
-  2. GPA generation (distributions and bootstrapping)
-    - Discrete GPA grid: GPAs are chosen from the 64 attainable values from 0 to 9 in 1/7 increments, corresponding to averaging seven whole-number grade points. The chosen GPA range filters this scale rather than changing its spacing.
-    - Normal distribution sampling: the generator computes a weight for each allowed GPA value using the Normal (Gaussian) density centred at a chosen mean with a chosen standard deviation. These weights are normalised and used as the probability mass over the discrete grid. In plain terms, GPAs near the centre of the range become more likely, producing a bell-shaped (``normal'') appearance in the generated distribution.
-    - Bootstrapping (sampling with replacement — default): by default each student's GPA is drawn independently from the discrete probability distribution. This means the same GPA value can appear for many students. This process is like taking independent samples from a population, which statisticians call bootstrapping. Bootstrapping is useful for producing realistic-looking repeats and for studying variability across repeats.
-    - Sampling without replacement (optional): alternatively, the generator can remove chosen grid values as they are used and renormalize the probabilities so subsequent draws prefer the remaining values. This reduces duplicates when you prefer more distinct GPAs.
+GPAs are not drawn from a continuous curve and rounded afterward. Instead, the generator builds a discrete GPA grid and samples directly from it:
 
-## Using the app (user guide)
+1. Seven grade points, each from 0 to 9, are averaged. This gives attainable GPA values from 0 to 9 in increments of `1/7` (64 values).
+2. The selected minimum and maximum keep only grid values inside that range.
+3. The normal distribution assigns a weight to each remaining GPA. Let the allowed GPA grid be $x_1, x_2, \ldots, x_m$, where $m$ is the number of grid values inside the selected minimum and maximum. For each value $x_i$, the program evaluates the normal density:
 
-- Start the app (in this project folder):
+   $$w_i = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{1}{2}\left(\frac{x_i-\mu}{\sigma}\right)^2\right)$$
 
-  ```bash
-  streamlit run app.py
-  ```
+   Here, $\mu$ is the chosen mean, $\sigma$ is the chosen standard deviation, $\exp$ is the exponential function, and $\pi$ is pi. The mean is the centre of the curve; the standard deviation controls how quickly weights fall off on either side. A smaller standard deviation concentrates more weight near the mean, while a larger one spreads weight across more GPA values. A grid value close to the mean generally gets a larger weight than one farther away. These density values are weights—not yet probabilities—so the program normalises them across only the allowed grid values:
 
-- Step 1: set the specialisations and how many seats each has.
-- Step 2: either upload a CSV of students (if you have real data) or ask the app to generate synthetic students. The generator can be configured but sensible defaults are provided.
-- Step 3: run the allocation engine.
-- Step 4: view the results step-by-step using the slider and the "Previous step" / "Next step" buttons, or jump straight to the final allocation.
+   $$p_i = \frac{w_i}{\sum_{j=1}^{m} w_j}, \qquad \sum_{i=1}^{m}p_i=1$$
 
-This flow is intentionally simple: generate or upload students, run the allocation, then inspect the per-student snapshots.
+   Thus $p_i$ is the probability of drawing GPA $x_i$, given the selected GPA range.
 
-## Short technical note (if you want more detail)
+   **In plain language:** First, the chosen GPA range removes grid values that are out of range. The normal curve then gives each remaining GPA a relative weight, like giving each GPA a number of raffle tickets. GPAs near the mean usually get more tickets; GPAs farther away get fewer. The standard deviation controls how concentrated those tickets are around the mean. These weights are not yet the final chances: dividing each weight by the total turns them into probabilities that add up to 100%.
 
-- The synthetic GPAs are produced by evaluating a Normal (Gaussian) curve over a discrete set of possible GPA values and sampling from that discrete distribution. The Normal curve is the usual "bell curve" - it biases draws toward the centre of the GPA range.
-- "Bootstrapping" (sampling with replacement) means each student's GPA is an independent draw from that distribution. So, the same GPA value can appear for multiple students. There is also an option to sample without replacement from the discrete grid if you prefer more distinct GPAs.
-- Allocation snapshots are recorded after each student so you can replay the process and see how capacities change over time.
+4. The program draws a value from this discrete distribution; it does not draw a continuous GPA and round it. Conceptually, it generates $U$ uniformly between 0 and 1, then selects the first $x_k$ whose cumulative probability reaches $U$:
 
-## Example CSV columns
+   $$k = \min\left\{r : \sum_{i=1}^{r}p_i \ge U\right\}, \qquad U \sim \operatorname{Uniform}(0,1)$$
 
-- id, gpa, pref1, pref2, ...
+   **Worked example (illustrative numbers):** Suppose only three GPA values remain in range, and their curve weights are 1, 3, and 6. The total weight is 10, so their probabilities are 10%, 30%, and 60%. The program can picture the random draw as a point on a line from 0 to 1: the first GPA gets the interval $[0,0.1)$, the second gets $[0.1,0.4)$, and the third gets $[0.4,1]$. If the random point is 0.25, the second GPA is selected; if it is 0.72, the third is selected. The third GPA is more likely because it has a larger interval, but it is not guaranteed. In a real run, the same process uses every grid value that remains in range—not just three.
+5. By default, sampling is **with replacement**: after a value is picked, it remains in the grid with the same probability for the next student, so repeats are possible. With replacement turned off, the picked value is removed and the remaining weights are renormalised before the next draw. If the requested number of students exceeds the number of grid values in range, the extra GPAs are drawn with replacement from the original grid and probabilities.
 
-If you prefer to test on your own data, use the included `sample_students.csv` file as an upload to the app.
+```mermaid
+flowchart TD
+    A[Build grid: 0 to 9 in 1/7 steps] --> B[Keep grid values within GPA minimum and maximum]
+    B --> C[For each kept value, calculate its normal-curve weight]
+    C --> D[Divide each weight by the sum of weights]
+    D --> E[Use normalised probabilities to draw one grid value]
+    E --> F{With replacement?}
+    F -->|Yes| G[Keep grid and probabilities unchanged]
+    F -->|No| H[Remove chosen value and renormalise remaining weights]
+    G --> I{More students to generate?}
+    H --> J{Any grid values left?}
+    J -->|Yes| I
+    J -->|No| K{More students still need GPAs?}
+    K -->|Yes| L[Draw remaining GPAs with replacement from original grid]
+    K -->|No| M[Return generated GPAs]
+    L --> M
+    I -->|Yes| E
+    I -->|No| M
+```
 
-## Run and test (if you wish to use this project in developer mode)
+The random seed lets you reproduce generated data and random fallback assignments. It does not change the allocation priority rules.
 
-Install dependencies and run the app locally. A `requirements.txt` file is included so you can install the exact dependencies used here:
+### Allocating students
+
+Students are processed from highest GPA to lowest. The simulator starts with `pref1`. If that specialisation has a free seat, the student is assigned there and one seat is used. If it is full, the simulator moves to `pref2`, then `pref3`, and continues through the available preference columns (up to five). It stops at the first preference with a free seat; lower-ranked preferences are not checked after an assignment.
+
+If every listed preference is full, the optional random fallback looks for a specialisation that still has seats and is not on that student's preference list. If one exists, the simulator picks one at random and uses a seat there. If fallback is off or no eligible seats remain, the student is left unallocated (`None`). After each student, the updated capacities and assignments are saved as a snapshot before processing the next student.
+
+```mermaid
+flowchart TD
+    A[Take next student in GPA order] --> B[Check preferences from pref1 onward]
+    B --> C
+    subgraph PreferenceLoop["Check preferences one at a time"]
+        direction LR
+        C[Start at pref1] --> D{Does this preference have a free seat?}
+        D -->|No| F{Is there another preference?}
+        F -->|Yes| G[Move to next preference: pref2, pref3, ...]
+        G -->|Retry with this preference| D
+    end
+    D -->|Yes| E[Assign student to this preference]
+    F -->|No: all preferences full| H{Random fallback enabled?}
+    H -->|Yes| I{Any free seats in specs not on preference list?}
+    I -->|Yes| J[Randomly choose one eligible spec]
+    I -->|No| K[Leave student unallocated: None]
+    H -->|No| K
+    E --> L[Reduce chosen spec capacity by one]
+    J --> L
+    K --> M[Save snapshot without using a seat]
+    L --> N[Save snapshot with updated seats and assignments]
+    M --> O{More students?}
+    N --> O
+    O -->|Yes| A
+    O -->|No| P[Show final assignments and seat counts]
+```
+
+The app records a snapshot after every student. Use the slider or navigation buttons to see who was processed, their assignment, and the remaining seats at that point. The final view also shows assignment counts and GPA ranges for specialisations that received students.
+
+## Run the app
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Then, to run the unit tests:
+## Uploading student data
+
+The CSV must include `id` and `gpa` columns. Add ranked preference columns named `pref1`, `pref2`, and so on. The simulator uses up to the first five preference columns.
+
+```csv
+id,gpa,pref1,pref2,pref3
+1,8.5,Software,Mechanical,Civil and Environmental
+2,7.9,Mechanical,Software,Electrical and Electronic
+```
+
+An example file is included as [`sample_students.csv`](sample_students.csv).
+
+## Project files
+
+- [`app.py`](app.py) — Streamlit interface and result visualisation.
+- [`allocation.py`](allocation.py) — synthetic student generation and allocation logic.
+- [`data_utils.py`](data_utils.py) — CSV loading and required-column validation.
+- [`tests/`](tests) — tests for GPA sampling and allocation.
+
+Run the tests with:
 
 ```bash
 pytest -q
 ```
-
-Note: `watchdog` is recommended for faster Streamlit auto-reload but is optional (listed in `requirements.txt` as a commented suggestion).
-

@@ -47,7 +47,7 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
             "on the seven-grade scale."
         )
 
-    # If mean/std are not provided, default to the center of the range and a reasonable spread
+    # If mean/std are not provided, default to the centre of the range and a reasonable spread
     if mean is None:
         mean = (gpa_min + gpa_max) / 2.0
     if std is None:
@@ -70,7 +70,7 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
         weights = [1.0 for _ in weights]
         total_w = sum(weights)
 
-    # convert to probabilities (normalized weights)
+    # convert to probabilities (normalised weights)
     probs = [w / total_w for w in weights]
 
     # Now select GPAs for students according to the probability mass defined by the normal PDF on the grid.
@@ -79,13 +79,13 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
     #    is an independent draw from the discrete distribution (allowed_gpas, probs). This allows repeats.
     #
     #  2) sampling_without_replacement: perform weighted sampling without replacement. Each selected GPA
-    #    is removed and probabilities renormalized; useful when you want distinct levels where possible.
+    #    is removed and probabilities renormalised; useful when you want distinct levels where possible.
     if sampling_with_replacement:
         # Bootstrapping: sample independent draws with replacement according to the grid probabilities
         gpas = random.choices(allowed_gpas, weights=probs, k=n_students)
     else:
         # Weighted sampling without replacement: iteratively select indices according to current probs,
-        # remove the chosen item, and renormalize. This is fine for the small fixed grid size (64).
+        # remove the chosen item, and renormalise. This is fine for the small fixed grid size (64).
         choices = allowed_gpas.copy()
         choice_probs = probs.copy()
 

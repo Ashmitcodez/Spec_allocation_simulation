@@ -272,7 +272,7 @@ if "snapshots" in st.session_state:
     col_slider, col_buttons = st.columns([3, 1])
 
     with col_slider:
-        # initialize canonical program state if needed
+        # initialise canonical program state if needed
         if "current_step_val" not in st.session_state:
             st.session_state["current_step_val"] = 1
 
