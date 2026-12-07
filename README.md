@@ -30,11 +30,15 @@ GPAs are not drawn from a continuous curve and rounded afterward. Instead, the g
 2. The selected minimum and maximum keep only grid values inside that range.
 3. The normal distribution assigns a weight to each remaining GPA. Let the allowed GPA grid be $x_1, x_2, \ldots, x_m$, where $m$ is the number of grid values inside the selected minimum and maximum. For each value $x_i$, the program evaluates the normal density:
 
-   $$w_i = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{1}{2}\left(\frac{x_i-\mu}{\sigma}\right)^2\right)$$
+   $$
+   w_i = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{1}{2}\left(\frac{x_i-\mu}{\sigma}\right)^2\right)
+   $$
 
    Here, $\mu$ is the chosen mean, $\sigma$ is the chosen standard deviation, $\exp$ is the exponential function, and $\pi$ is pi. The mean is the centre of the curve; the standard deviation controls how quickly weights fall off on either side. A smaller standard deviation concentrates more weight near the mean, while a larger one spreads weight across more GPA values. A grid value close to the mean generally gets a larger weight than one farther away. These density values are weights—not yet probabilities—so the program normalises them across only the allowed grid values:
 
-   $$p_i = \frac{w_i}{\sum_{j=1}^{m} w_j}, \qquad \sum_{i=1}^{m}p_i=1$$
+   $$
+   p_i = \frac{w_i}{\sum_{j=1}^{m} w_j}, \qquad \sum_{i=1}^{m}p_i=1
+   $$
 
    Thus $p_i$ is the probability of drawing GPA $x_i$, given the selected GPA range.
 
@@ -42,7 +46,9 @@ GPAs are not drawn from a continuous curve and rounded afterward. Instead, the g
 
 4. The program draws a value from this discrete distribution; it does not draw a continuous GPA and round it. Conceptually, it generates $U$ uniformly between 0 and 1, then selects the first $x_k$ whose cumulative probability reaches $U$:
 
-   $$k = \min\left\{r : \sum_{i=1}^{r}p_i \ge U\right\}$$
+   $$
+   k = \min\left\{r : \sum_{i=1}^{r}p_i \ge U\right\}
+   $$
 
    **Worked example (illustrative numbers):** Suppose only three GPA values remain in range, and their curve weights are 1, 3, and 6. The total weight is 10, so their probabilities are 10%, 30%, and 60%. The program can picture the random draw as a point on a line from 0 to 1: the first GPA gets the interval $[0,0.1)$, the second gets $[0.1,0.4)$, and the third gets $[0.4,1]$. If the random point is 0.25, the second GPA is selected; if it is 0.72, the third is selected. The third GPA is more likely because it has a larger interval, but it is not guaranteed. In a real run, the same process uses every grid value that remains in range—not just three.
 5. By default, sampling is **with replacement**: after a value is picked, it remains in the grid with the same probability for the next student, so repeats are possible. With replacement turned off, the picked value is removed and the remaining weights are renormalised before the next draw. If the requested number of students exceeds the number of grid values in range, the extra GPAs are drawn with replacement from the original grid and probabilities.
