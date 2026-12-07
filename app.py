@@ -166,7 +166,7 @@ if data_option == "Generate synthetic students":
             step=0.01,
             format="%.2f"
         )
-        st.caption("GPAs are sampled from a normal distribution with the mean and standard deviation above, then snapped to the discrete 1/63 GPA grid.")
+        st.caption("GPAs are sampled from a normal distribution with the mean and standard deviation above, then snapped to attainable values in 1/7 increments.")
         # sampling mode: bootstrapping (with replacement) or without replacement
         sampling_with_replacement = st.checkbox(
             "Sample GPAs with replacement (bootstrapping)", value=True

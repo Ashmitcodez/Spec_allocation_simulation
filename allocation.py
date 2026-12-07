@@ -34,14 +34,18 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
     rows = []
     n_prefs = min(n_prefs, len(specs))
 
-    # build the discrete GPA grid using exact 1/63 increments spanning gpa_min..gpa_max
-    # this yields 64 levels: gpa_min, gpa_min + step, ..., gpa_max
-    step = (gpa_max - gpa_min) / 63.0
-    # create all 64 grid levels with reasonable precision
-    allowed_gpas = [round(gpa_min + i * step, 6) for i in range(64)]
-
-    # keep only those within the requested min/max range (should all be in range)
-    allowed_gpas = [g for g in allowed_gpas if gpa_min <= g <= gpa_max]
+    # Seven grades, each worth 0-9 points, produce GPA values in 1/7 increments.
+    # Restrict that attainable scale to the requested range.
+    allowed_gpas = [
+        round(i / 7.0, 6)
+        for i in range(64)
+        if gpa_min <= i / 7.0 <= gpa_max
+    ]
+    if not allowed_gpas:
+        raise ValueError(
+            "The requested GPA range contains no attainable GPA values "
+            "on the seven-grade scale."
+        )
 
     # If mean/std are not provided, default to the center of the range and a reasonable spread
     if mean is None:
@@ -68,10 +72,6 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
 
     # convert to probabilities (normalized weights)
     probs = [w / total_w for w in weights]
-
-    if not allowed_gpas:
-        # fallback: if the discrete grid produced nothing (odd min/max), use the continuous range
-        allowed_gpas = [round(random.uniform(gpa_min, gpa_max), 3) for _ in range(max(1, n_students))]
 
     # Now select GPAs for students according to the probability mass defined by the normal PDF on the grid.
     # Two modes are supported:
@@ -112,8 +112,8 @@ def generate_random_students(n_students, specs, n_prefs=5, gpa_min=4.0, gpa_max=
             gpas.extend(extras)
 
     for i in range(n_students):
-        # take GPA from prepared list and round to 3 decimals for storage
-        gpa = round(gpas[i], 3)
+        # Keep four decimals so attainable fractional GPAs remain recognizable.
+        gpa = round(gpas[i], 4)
 
         # build preference list. By default sample uniformly without replacement
         # (random.sample). If pref_weights is provided (mapping spec->weight),

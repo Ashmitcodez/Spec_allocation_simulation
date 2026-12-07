@@ -30,7 +30,7 @@ Below you'll find an explanation of how the simulation works, why the synthetic 
     - Missing spec names in the mapping or negative weights are treated as zero.
 
   2. GPA generation (distributions and bootstrapping)
-    - Discrete GPA grid: GPAs are chosen from a small fixed set of allowed values (64 levels) evenly spaced across the chosen GPA range. This keeps the synthetic GPAs simple and comparable.
+    - Discrete GPA grid: GPAs are chosen from the 64 attainable values from 0 to 9 in 1/7 increments, corresponding to averaging seven whole-number grade points. The chosen GPA range filters this scale rather than changing its spacing.
     - Normal distribution sampling: the generator computes a weight for each allowed GPA value using the Normal (Gaussian) density centred at a chosen mean with a chosen standard deviation. These weights are normalised and used as the probability mass over the discrete grid. In plain terms, GPAs near the centre of the range become more likely, producing a bell-shaped (``normal'') appearance in the generated distribution.
     - Bootstrapping (sampling with replacement — default): by default each student's GPA is drawn independently from the discrete probability distribution. This means the same GPA value can appear for many students. This process is like taking independent samples from a population, which statisticians call bootstrapping. Bootstrapping is useful for producing realistic-looking repeats and for studying variability across repeats.
     - Sampling without replacement (optional): alternatively, the generator can remove chosen grid values as they are used and renormalize the probabilities so subsequent draws prefer the remaining values. This reduces duplicates when you prefer more distinct GPAs.
